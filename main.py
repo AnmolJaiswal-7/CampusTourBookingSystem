@@ -1,152 +1,78 @@
+from system import CampusTourSystem
+from data import DataManager
+from pathlib import Path
+from datetime import datetime
 
-from data import guides, tour_slots
-from display import view_guides, view_slots
-from booking import register_visitor, book_tour
-from cancellation import cancel_booking
 from input_utils import get_integer
+from display import view_guides, view_slots
 
-
-def add_guide():
-    print("\n--- Add Guide ---")
-
-    name = input("Enter guide name: ")
-
-    guide = {
-        "id": len(guides) + 1,
-        "name": name
-    }
-
-    guides.append(guide)
-
-    print("Guide added successfully!")
-
-
-def add_tour_slot():
-    if len(guides) == 0:
-        print("Please add a guide first.")
-        return
-
-    print("\n--- Add Tour Slot ---")
-
-    date = input("Enter tour date: ")
-    time = input("Enter tour time: ")
-
-    view_guides()
-
-    guide_id = get_integer("Enter Guide ID: ")
-
-    guide_found = False
-
-    for guide in guides:
-        if guide["id"] == guide_id:
-            guide_found = True
-            break
-
-    if not guide_found:
-        print("Invalid Guide ID.")
-        return
-
-    capacity = get_integer("Enter tour capacity: ")
-
-    if capacity <= 0:
-        print("Capacity must be greater than zero.")
-        return
-
-    slot = {
-        "id": len(tour_slots) + 1,
-        "date": date,
-        "time": time,
-        "guide_id": guide_id,
-        "capacity": capacity,
-        "booked": 0
-    }
-
-    tour_slots.append(slot)
-
-    print("Tour slot added successfully!")
-
-
-def admin_menu():
+def admin_menu(system):
     while True:
-        print("\n===== ADMIN MENU =====")
-        print("1. Add Guide")
-        print("2. Add Tour Slot")
-        print("3. View Guides")
-        print("4. View Tour Slots")
-        print("5. Back to Main Menu")
+        print('\n1. Add Guide\n2. Add Tour Slot\n3. View Guides\n4. View Tour Slots\n5. Back')
+        choice = get_integer('Choice: ')
+        try:
+            if choice == 1:
+                guide = system.add_guide(input('Guide name: '), input('Phone: '))
+                print('Guide added. ID:', guide.id)
+            elif choice == 2:
+                if not system.guides:
+                    print('Add a guide first.')
+                    continue
+                view_guides(system)
+                slot = system.add_tour_slot(input('Date (DD-MM-YYYY): '), input('Time (HH:MM): '), input('Guide ID: ').strip().upper(), get_integer('Capacity: '))
+                print('Slot added. ID:', slot.id)
+            elif choice == 3:
+                view_guides(system)
+            elif choice == 4:
+                view_slots(system)
+            elif choice == 5:
+                return
+            else:
+                print('Invalid choice.')
+        except (ValueError, OSError) as error:
+            print(error)
 
-        choice = get_integer("Enter your choice: ")
-
-        if choice == 1:
-            add_guide()
-
-        elif choice == 2:
-            add_tour_slot()
-
-        elif choice == 3:
-            view_guides()
-
-        elif choice == 4:
-            view_slots()
-
-        elif choice == 5:
-            break
-
-        else:
-            print("Invalid choice. Try again.")
-
-
-def visitor_menu():
+def visitor_menu(system):
     while True:
-        print("\n===== VISITOR MENU =====")
-        print("1. Register")
-        print("2. View Tour Slots")
-        print("3. Book Tour")
-        print("4. Cancel Booking")
-        print("5. Back to Main Menu")
-
-        choice = get_integer("Enter your choice: ")
-
-        if choice == 1:
-            register_visitor()
-
-        elif choice == 2:
-            view_slots()
-
-        elif choice == 3:
-            book_tour()
-
-        elif choice == 4:
-            cancel_booking()
-
-        elif choice == 5:
-            break
-
-        else:
-            print("Invalid choice. Try again.")
-
+        print('\n1. Register\n2. View Tour Slots\n3. Book Tour\n4. Cancel Booking\n5. Back')
+        choice = get_integer('Choice: ')
+        try:
+            if choice == 1:
+                visitor = system.register_visitor(input('Name: '), input('Phone: '), input('Email: '))
+                print('Registered. Visitor ID:', visitor.id)
+            elif choice == 2:
+                view_slots(system)
+            elif choice == 3:
+                if not system.visitors or not system.slots:
+                    print('A registered visitor and a tour slot are required.')
+                    continue
+                view_slots(system)
+                booking = system.book_tour(input('Visitor ID: ').strip().upper(), input('Slot ID: ').strip().upper(), get_integer('Group size: '))
+                print('Tour booked. Booking ID:', booking.id)
+            elif choice == 4:
+                booking = system.cancel_booking(input('Booking ID: ').strip().upper(), input('Visitor ID: ').strip().upper())
+                print('Booking cancelled. Seats restored:', booking.group_size)
+            elif choice == 5:
+                return
+            else:
+                print('Invalid choice.')
+        except (ValueError, OSError) as error:
+            print(error)
 
 def main():
+    system = CampusTourSystem(DataManager(Path(__file__).with_name("campus_data.json")))
     while True:
-        print("\n===== CAMPUS TOUR BOOKING SYSTEM =====")
-        print("1. Admin")
-        print("2. Visitor")
-        print("3. Exit")
-
-        choice = get_integer("Enter your choice: ")
-
+        print('\n===== CAMPUS TOUR BOOKING SYSTEM =====\n1. Admin\n2. Visitor\n3. Exit')
+        choice = get_integer('Choice: ')
         if choice == 1:
-            admin_menu()
-
+            admin_menu(system)
         elif choice == 2:
-            visitor_menu()
-
+            visitor_menu(system)
         elif choice == 3:
-            print("Thank you for using Campus Tour Booking System!")
-            break
-
+            print('Thank you!')
+            return
         else:
-            print("Invalid choice. Try again.")
+            print('Invalid choice.')
 
-
-main()
+if __name__ == '__main__':
+    main()

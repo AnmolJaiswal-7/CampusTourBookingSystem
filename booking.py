@@ -1,89 +1,29 @@
+from datetime import datetime
+from models import Visitor, Booking
 
-from data import visitors, tour_slots, bookings
-from display import view_slots
-from input_utils import get_integer
+class BookingManager:
+    def __init__(self, system):
+        self.system = system
 
+    def register_visitor(self, name, phone, email):
+        visitor = Visitor(self.system._next_id(self.system.visitors, "V"), name, phone, email)
+        if any(v.email == visitor.email for v in self.system.visitors):
+            raise ValueError('Email already registered.')
+        self.system.visitors.append(visitor)
+        self.system.save()
+        return visitor
 
-def register_visitor():
-    print("\n--- Visitor Registration ---")
+    def book_tour(self, visitor_id, slot_id, group_size):
+        visitor = self.system._find(self.system.visitors, visitor_id, 'Visitor')
+        slot = self.system._find(self.system.slots, slot_id, 'Tour slot')
+        if slot.start <= datetime.now():
+            raise ValueError('This tour has already started.')
+        if any(b.visitor is visitor and b.slot is slot for b in self.system.bookings):
+            raise ValueError('Visitor already has a booking for this slot.')
+        booking = Booking(f"B{self.system._next_booking_id}", visitor, slot, group_size)
+        slot.reserve_seats(booking.group_size)
+        self.system.bookings.append(booking)
+        self.system._next_booking_id += 1
+        self.system.save()
+        return booking
 
-    name = input("Enter visitor name: ")
-    email = input("Enter email: ")
-
-    visitor = {
-        "id": len(visitors) + 1,
-        "name": name,
-        "email": email
-    }
-
-    visitors.append(visitor)
-
-    print("Visitor registered successfully!")
-    print("Your Visitor ID is:", visitor["id"])
-
-
-def book_tour():
-    if len(visitors) == 0:
-        print("Please register as a visitor first.")
-        return
-
-    visitor_id = get_integer("Enter your Visitor ID: ")
-
-    visitor_found = False
-
-    for visitor in visitors:
-        if visitor["id"] == visitor_id:
-            visitor_found = True
-            break
-
-    if not visitor_found:
-        print("Visitor not found.")
-        return
-
-    view_slots()
-
-    if len(tour_slots) == 0:
-        return
-
-    slot_id = get_integer("Enter Slot ID to book: ")
-
-    selected_slot = None
-
-    for slot in tour_slots:
-        if slot["id"] == slot_id:
-            selected_slot = slot
-            break
-
-    if selected_slot is None:
-        print("Invalid Slot ID.")
-        return
-
-    available = selected_slot["capacity"] - selected_slot["booked"]
-
-    if available <= 0:
-        print("Sorry, this slot is full.")
-        return
-
-    group_size = get_integer("Enter number of people: ")
-
-    if group_size <= 0:
-        print("Group size must be greater than zero.")
-        return
-
-    if group_size > available:
-        print("Not enough seats available.")
-        return
-
-    booking = {
-        "id": len(bookings) + 1,
-        "visitor_id": visitor_id,
-        "slot_id": slot_id,
-        "group_size": group_size
-    }
-
-    bookings.append(booking)
-
-    selected_slot["booked"] += group_size
-
-    print("Tour booked successfully!")
-    print("Your Booking ID is:", booking["id"])

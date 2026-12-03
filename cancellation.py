@@ -1,31 +1,18 @@
+from datetime import datetime
+from models import Visitor, Booking
 
-from data import bookings, tour_slots
-from input_utils import get_integer
+class CancellationManager:
+    def __init__(self, system):
+        self.system = system
 
+    def cancel_booking(self, booking_id, visitor_id):
+        booking = self.system._find(self.system.bookings, booking_id, 'Booking')
+        if booking.visitor.id != visitor_id:
+            raise ValueError('Booking does not belong to this visitor ID.')
+        if booking.slot.start <= datetime.now():
+            raise ValueError('Cannot cancel a tour that has already started.')
+        booking.slot.release_seats(booking.group_size)
+        self.system.bookings.remove(booking)
+        self.system.save()
+        return booking
 
-def cancel_booking():
-    if len(bookings) == 0:
-        print("No bookings available to cancel.")
-        return
-
-    booking_id = get_integer("Enter Booking ID to cancel: ")
-
-    selected_booking = None
-
-    for booking in bookings:
-        if booking["id"] == booking_id:
-            selected_booking = booking
-            break
-
-    if selected_booking is None:
-        print("Booking not found.")
-        return
-
-    for slot in tour_slots:
-        if slot["id"] == selected_booking["slot_id"]:
-            slot["booked"] -= selected_booking["group_size"]
-            break
-
-    bookings.remove(selected_booking)
-
-    print("Booking cancelled successfully!")
